@@ -1,0 +1,1442 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" dir="ltr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EMA Electronics - Advanced Inventory</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Arabic Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Google Material Symbols -->
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0"
+        rel="stylesheet" />
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            /* Light Theme Defaults */
+            --primary: #2563eb;
+            /* Blue */
+            --primary-glow: rgba(37, 99, 235, 0.3);
+            --accent: #ea580c;
+            /* Orange */
+            --accent-glow: rgba(234, 88, 12, 0.3);
+            --danger: #ef4444;
+            --bg: #f8fafc;
+            /* Light Gray */
+            --surface: #ffffff;
+            --surface-hover: #f1f5f9;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+            --glass: blur(12px);
+            --logo-grad-1: #2563eb;
+            --logo-grad-2: #ea580c;
+            --font-main: 'Outfit', sans-serif;
+        }
+
+        [data-theme="dark"] {
+            /* Dark Theme Overrides */
+            --primary: #3b82f6;
+            --primary-glow: rgba(59, 130, 246, 0.4);
+            --accent: #fb923c;
+            --accent-glow: rgba(251, 146, 60, 0.3);
+            --bg: #0f172a;
+            /* Slate 900 */
+            --surface: rgba(30, 41, 59, 0.6);
+            --surface-hover: rgba(51, 65, 85, 0.6);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border: rgba(148, 163, 184, 0.1);
+            --logo-grad-1: #60a5fa;
+            --logo-grad-2: #fb923c;
+            color-scheme: dark;
+        }
+
+        /* RTL & Arabic Overrides */
+        html[lang="ar"] {
+            --font-main: 'Tajawal', sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            outline: none;
+        }
+
+        body {
+            font-family: var(--font-main);
+            background-color: var(--bg);
+            /* Removed static grid, using Canvas now */
+            min-height: 100vh;
+            margin: 0;
+            padding: 0;
+            color: var(--text-main);
+            transition: background-color 0.3s, color 0.3s;
+            overflow-x: hidden;
+            /* Prevent scrollbar from canvas width issues */
+        }
+
+        #bg-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+        }
+
+        /* Material Icon Alignment */
+        .material-symbols-rounded {
+            font-size: 24px;
+            vertical-align: middle;
+            line-height: 1;
+        }
+
+        .btn .material-symbols-rounded {
+            font-size: 20px;
+        }
+
+        /* Fix icon spacing in RTL */
+        html[lang="ar"] .logo-container {
+            gap: 12px;
+        }
+
+        html[lang="ar"] .nav-item {
+            gap: 0.5rem;
+        }
+
+        html[lang="ar"] .btn {
+            gap: 0.5rem;
+        }
+
+        /* --- Header & Nav --- */
+        .app-header {
+            background: var(--surface);
+            backdrop-filter: var(--glass);
+            -webkit-backdrop-filter: var(--glass);
+            border-bottom: 1px solid var(--border);
+            padding: 1rem 2rem;
+            position: sticky;
+            top: 0;
+            z-index: 50;
+        }
+
+        .header-content {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* Logo */
+        .logo-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        .logo-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, var(--logo-grad-1), var(--logo-grad-2));
+            border-radius: 12px;
+            position: relative;
+            box-shadow: 0 0 15px var(--primary-glow);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+        }
+
+        .logo-icon .material-symbols-rounded {
+            font-size: 28px;
+        }
+
+        .logo-text {
+            font-size: 1.5rem;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        .logo-text span {
+            color: var(--accent);
+        }
+
+        /* Header Right Controls */
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        /* Theme & Lang Toggle */
+        .icon-btn {
+            background: var(--surface-hover);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: 600;
+            font-family: var(--font-main);
+        }
+
+        .icon-btn:hover {
+            transform: scale(1.1);
+            border-color: var(--primary);
+        }
+
+        /* Tabs */
+        .nav-tabs {
+            display: flex;
+            gap: 2rem;
+            margin-top: 1.5rem;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 1px;
+        }
+
+        .nav-item {
+            padding-bottom: 0.8rem;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-weight: 600;
+            position: relative;
+            transition: color 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .nav-item:hover {
+            color: var(--text-main);
+        }
+
+        .nav-item.active {
+            color: var(--primary);
+        }
+
+        .nav-item.active::after {
+            content: '';
+            position: absolute;
+            bottom: -1px;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: var(--primary);
+            border-radius: 3px 3px 0 0;
+            box-shadow: 0 -2px 10px var(--primary-glow);
+        }
+
+        /* --- Main Content --- */
+        .container {
+            max-width: 1200px;
+            margin: 2rem auto;
+            padding: 0 2rem;
+        }
+
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.4s ease;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* Glass Panel Re-used */
+        .glass-panel {
+            background: var(--surface);
+            backdrop-filter: var(--glass);
+            -webkit-backdrop-filter: var(--glass);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 2rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        /* Charts Grid */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+
+        @media(max-width: 768px) {
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            width: 100%;
+        }
+
+        /* Controls */
+        .controls-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .search-wrapper {
+            position: relative;
+            flex-grow: 1;
+            max-width: 500px;
+        }
+
+        .search-wrapper input {
+            width: 100%;
+            padding: 0.8rem 1rem 0.8rem 2.8rem;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            color: var(--text-main);
+            transition: all 0.2s;
+        }
+
+        /* RTL adjustments for Search */
+        html[lang="ar"] .search-wrapper input {
+            padding: 0.8rem 2.8rem 0.8rem 1rem;
+        }
+
+        .search-wrapper input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px var(--primary-glow);
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+            opacity: 0.6;
+            color: var(--text-muted);
+        }
+
+        html[lang="ar"] .search-icon {
+            left: auto;
+            right: 1rem;
+        }
+
+        /* Add Form */
+        .add-row {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr auto;
+            gap: 1rem;
+            background: var(--surface-hover);
+            padding: 1rem;
+            border-radius: 12px;
+            margin-bottom: 2rem;
+            border: 1px solid var(--border);
+        }
+
+        .add-row input {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            padding: 0.6rem;
+            border-radius: 8px;
+            color: var(--text-main);
+        }
+
+        /* Table Container & Scrolling */
+        .table-container {
+            max-height: 500px;
+            /* Approx 8 items */
+            overflow-y: auto;
+            overflow-x: hidden;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+        }
+
+        /* Custom Scrollbar */
+        .table-container::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .table-container::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .table-container::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 4px;
+        }
+
+        .table-container::-webkit-scrollbar-thumb:hover {
+            background: var(--text-muted);
+        }
+
+        /* Table */
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+        }
+
+        th {
+            text-align: left;
+            padding: 1rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            border-bottom: 1px solid var(--border);
+            /* Sticky Header */
+            position: sticky;
+            top: 0;
+            background: var(--surface);
+            z-index: 20;
+            backdrop-filter: blur(12px);
+        }
+
+        html[lang="ar"] th {
+            text-align: right;
+        }
+
+        td {
+            padding: 1rem;
+            border-bottom: 1px solid var(--border);
+            vertical-align: middle;
+            transition: all 0.2s;
+        }
+
+        /* HOVER EFFECTS START */
+        tr[data-id] {
+            transition: all 0.2s ease;
+            position: relative;
+        }
+
+        /* Glow and Scale on Row Hover */
+        tr[data-id]:hover {
+            transform: scale(1.005);
+            background: var(--surface-hover);
+            box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.1);
+            z-index: 10;
+        }
+
+        /* Highlight borders on hover */
+        tr[data-id]:hover td:first-child {
+            border-left: 3px solid var(--primary);
+            border-top-left-radius: 8px;
+            border-bottom-left-radius: 8px;
+        }
+
+        html[lang="ar"] tr[data-id]:hover td:first-child {
+            border-left: none;
+            border-right: 3px solid var(--primary);
+            border-radius: 0 8px 8px 0;
+            border-top-left-radius: 0;
+            border-bottom-left-radius: 0;
+        }
+
+        tr[data-id]:hover td:last-child {
+            border-top-right-radius: 8px;
+            border-bottom-right-radius: 8px;
+        }
+
+        html[lang="ar"] tr[data-id]:hover td:last-child {
+            border-radius: 8px 0 0 8px;
+        }
+
+        /* Auto-hide Action Buttons */
+        .actions-cell .btn {
+            opacity: 0;
+            transform: translateX(-10px);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        tr[data-id]:hover .actions-cell .btn {
+            opacity: 1;
+            transform: translateX(0);
+        }
+
+        /* HOVER EFFECTS END */
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        .table-input {
+            background: transparent;
+            border: 1px solid transparent;
+            color: var(--text-main);
+            padding: 0.4rem;
+            width: 100%;
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+
+        .table-input:hover {
+            background: var(--surface-hover);
+            border-color: var(--primary);
+            box-shadow: 0 0 0 1px var(--primary-glow);
+        }
+
+        .table-input:focus {
+            background: var(--bg);
+            border-color: var(--primary);
+        }
+
+        /* Buttons */
+        .btn {
+            border: none;
+            border-radius: 8px;
+            padding: 0.6rem 1.2rem;
+            cursor: pointer;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: all 0.2s;
+            font-family: var(--font-main);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary), #4f46e5);
+            color: white;
+            box-shadow: 0 4px 12px var(--primary-glow);
+        }
+
+        .btn-primary:active {
+            transform: scale(0.98);
+        }
+
+        .btn-icon-only {
+            padding: 0.5rem;
+        }
+
+        .btn-save {
+            color: var(--primary);
+            background: rgba(59, 130, 246, 0.1);
+        }
+
+        .btn-save:hover {
+            background: rgba(59, 130, 246, 0.2);
+        }
+
+        .btn-del {
+            color: var(--danger);
+            background: rgba(239, 68, 68, 0.1);
+        }
+
+        .btn-del:hover {
+            background: rgba(239, 68, 68, 0.2);
+        }
+
+        .btn-secondary {
+            background: var(--surface-hover);
+            color: var(--text-main);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            background: var(--border);
+        }
+
+        .btn-danger {
+            background: var(--danger);
+            color: white;
+            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+        }
+
+        .btn-danger:hover {
+            background: #dc2626;
+        }
+
+        /* Dashboard Placeholders */
+        .stat-card {
+            background: var(--surface);
+            padding: 1.5rem;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .stat-icon {
+            font-size: 32px;
+            color: var(--text-muted);
+            opacity: 0.5;
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-val {
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .stat-label {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+
+        /* Toast */
+        #toast {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            padding: 1rem 1.5rem;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-left: 4px solid var(--primary);
+            border-radius: 8px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            transform: translateY(150%);
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 100;
+            backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+        }
+
+        html[lang="ar"] #toast {
+            right: auto;
+            left: 2rem;
+            border-left: 1px solid var(--border);
+            border-right: 4px solid var(--primary);
+        }
+
+        #toast.show {
+            transform: translateY(0);
+        }
+
+        /* --- MODAL --- */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(5px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .modal {
+            background: var(--surface);
+            padding: 2rem;
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            max-width: 400px;
+            width: 90%;
+            text-align: center;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            transform: scale(0.9);
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .modal-overlay.active .modal {
+            transform: scale(1);
+        }
+
+        .modal-icon {
+            width: 60px;
+            height: 60px;
+            background: rgba(239, 68, 68, 0.1);
+            color: var(--danger);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 1rem auto;
+        }
+
+        .modal-icon span {
+            font-size: 32px;
+        }
+
+        .modal h3 {
+            margin: 0 0 0.5rem 0;
+            font-size: 1.5rem;
+        }
+
+        .modal p {
+            color: var(--text-muted);
+            margin: 0 0 1.5rem 0;
+            line-height: 1.5;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+        }
+
+        .modal-actions button {
+            min-width: 100px;
+            justify-content: center;
+        }
+
+        /* UNSAVED CHANGES ALERT */
+        @keyframes pulse-save {
+            0% {
+                transform: scale(1);
+                box-shadow: 0 0 0 0 rgba(234, 88, 12, 0.7);
+            }
+
+            70% {
+                transform: scale(1.1);
+                box-shadow: 0 0 0 10px rgba(234, 88, 12, 0);
+            }
+
+            100% {
+                transform: scale(1);
+                box-shadow: 0 0 0 0 rgba(234, 88, 12, 0);
+            }
+        }
+
+        .unsaved-row .btn-save {
+            background: var(--accent);
+            color: white;
+            animation: pulse-save 2s infinite;
+            opacity: 1 !important;
+            /* Force visible */
+            transform: translateX(0) !important;
+            /* Force visible */
+        }
+
+        .unsaved-row .actions-cell .btn {
+            opacity: 1;
+            /* Keep buttons visible if unsaved */
+            transform: translateX(0);
+        }
+    </style>
+</head>
+
+<body>
+    <!-- BACKGROUND CANVAS -->
+    <canvas id="bg-canvas"></canvas>
+
+    <!-- HEADER -->
+    <header class="app-header">
+        <div class="header-content">
+            <!-- LOGO -->
+            <div class="logo-container" onclick="switchTab('inventory')">
+                <div class="logo-icon">
+                    <span class="material-symbols-rounded">bolt</span>
+                </div>
+                <!-- Translation ID -->
+                <div class="logo-text" data-i18n="app_title">EMA <span>Electronics</span></div>
+            </div>
+
+            <!-- TABS (in header for desktop) -->
+            <div style="flex-grow: 1; margin: 0 3rem;">
+                <div class="nav-tabs" style="margin: 0; border: none;">
+                    <div class="nav-item active" onclick="switchTab('inventory')" id="tab-btn-inventory">
+                        <span class="material-symbols-rounded">inventory_2</span>
+                        <span data-i18n="tab_products">Product Management</span>
+                    </div>
+                    <div class="nav-item" onclick="switchTab('dashboard')" id="tab-btn-dashboard">
+                        <span class="material-symbols-rounded">dashboard</span>
+                        <span data-i18n="tab_dashboard">Dashboard</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CONTROLS -->
+            <div class="header-controls">
+                <!-- LANG TOGGLE -->
+                <button class="icon-btn" onclick="toggleLang()" title="Switch Language">
+                    <span id="lang-text">AR</span>
+                </button>
+                <!-- THEME TOGGLE -->
+                <button class="icon-btn" onclick="toggleTheme()" title="Toggle Theme">
+                    <span class="material-symbols-rounded" id="theme-icon">light_mode</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <div class="container">
+
+        <!-- === INVENTORY TAB === -->
+        <div id="tab-inventory" class="tab-content active">
+            <div class="glass-panel">
+                <div class="controls-bar">
+                    <h2 style="margin: 0;" data-i18n="inventory_list">Inventory List</h2>
+                    <div class="search-wrapper">
+                        <span class="search-icon material-symbols-rounded">search</span>
+                        <input type="text" id="search-input" data-placeholder="search_placeholder"
+                            placeholder="Search by name...">
+                    </div>
+                </div>
+
+                <!-- ADD ROW -->
+                <div class="add-row">
+                    <input type="text" id="new-name" data-placeholder="input_name" placeholder="Product Name">
+                    <input type="number" id="new-qty" data-placeholder="input_qty" placeholder="Qty">
+                    <input type="number" id="new-price" data-placeholder="input_price" placeholder="Price">
+                    <button class="btn btn-primary" id="add-btn">
+                        <span class="material-symbols-rounded">add</span> <span data-i18n="btn_add">Add</span>
+                    </button>
+                </div>
+
+                <!-- TABLE -->
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width: 40%" data-i18n="th_product">Product</th>
+                                <th data-i18n="th_stock">Stock Level</th>
+                                <th data-i18n="th_price">Price (EGP)</th>
+                                <th data-i18n="th_actions" style="width: 120px;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="product-list">
+                            <!-- Items Injected Here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- === DASHBOARD TAB === -->
+        <div id="tab-dashboard" class="tab-content">
+            <div
+                style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
+                <div class="stat-card">
+                    <span class="material-symbols-rounded stat-icon">inventory</span>
+                    <div class="stat-val" id="stat-count">0</div>
+                    <div class="stat-label" data-i18n="stat_total">Total Products</div>
+                </div>
+                <div class="stat-card">
+                    <span class="material-symbols-rounded stat-icon">payments</span>
+                    <div class="stat-val" id="stat-value" style="color: var(--accent);">0</div>
+                    <div class="stat-label" data-i18n="stat_value">Inventory Value</div>
+                </div>
+                <div class="stat-card">
+                    <span class="material-symbols-rounded stat-icon">check_circle</span>
+                    <div class="stat-val" style="color: var(--success);" data-i18n="status_active">Active</div>
+                    <div class="stat-label" data-i18n="stat_system">System Status</div>
+                </div>
+            </div>
+
+            <div class="glass-panel" style="padding: 2rem;">
+                <div class="charts-grid">
+                    <div>
+                        <h3 style="margin-top: 0; color: var(--text-muted)" data-i18n="chart_stock">Stock Levels</h3>
+                        <div class="chart-container">
+                            <canvas id="stockChart"></canvas>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 style="margin-top: 0; color: var(--text-muted)" data-i18n="chart_value">Inventory Value
+                            Distribution</h3>
+                        <div class="chart-container">
+                            <canvas id="valueChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- TOAST -->
+    <div id="toast">
+        <span class="material-symbols-rounded" id="toast-icon">info</span>
+        <span id="toast-msg"></span>
+    </div>
+
+    <!-- CUSTOM DELETE MODAL -->
+    <div id="delete-modal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-icon">
+                <span class="material-symbols-rounded">delete_forever</span>
+            </div>
+            <h3 data-i18n="modal_title">Delete Product?</h3>
+            <p data-i18n="modal_msg">Are you sure you want to remove this item? This action cannot be undone.</p>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeModal()" data-i18n="btn_cancel">Cancel</button>
+                <button class="btn btn-danger" onclick="confirmDelete()" data-i18n="btn_confirm">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- TRANSLATIONS ---
+        const translations = {
+            en: {
+                app_title: 'EMA <span>Electronics</span>',
+                tab_products: 'Product Management',
+                tab_dashboard: 'Dashboard',
+                inventory_list: 'Inventory List',
+                search_placeholder: 'Search by name...',
+                input_name: 'Product Name (e.g. Arduino)',
+                input_qty: 'Qty',
+                input_price: 'Price',
+                btn_add: 'Add',
+                th_product: 'Product',
+                th_stock: 'Stock Level',
+                th_price: 'Price (EGP)',
+                th_actions: 'Actions',
+                stat_total: 'Total Products',
+                stat_value: 'Inventory Value',
+                stat_system: 'System Status',
+                status_active: 'Active',
+                chart_stock: 'Stock Levels',
+                chart_value: 'Inventory Value Distribution',
+                msg_add_success: 'Product Added!',
+                msg_save_success: 'Saved Changes',
+                msg_del_success: 'Item Deleted',
+                msg_err_name: 'Please enter a name',
+                msg_loading: 'Loading...',
+                msg_save_changes: 'Unsaved changes! Click the orange button to save.',
+                modal_title: 'Delete Product?',
+                modal_msg: 'Are you sure you want to remove this item from your inventory?',
+                btn_cancel: 'Cancel',
+                btn_confirm: 'Delete'
+            },
+            ar: {
+                app_title: 'إيما <span>للإلكترونيات</span>',
+                tab_products: 'إدارة المنتجات',
+                tab_dashboard: 'لوحة القيادة',
+                inventory_list: 'قائمة المخزون',
+                search_placeholder: 'ابحث بالاسم...',
+                input_name: 'اسم المنتج (مثال: اردوينو)',
+                input_qty: 'الكمية',
+                input_price: 'السعر',
+                btn_add: 'إضافة',
+                th_product: 'المنتج',
+                th_stock: 'مستوى المخزون',
+                th_price: 'السعر (ج.م)',
+                th_actions: 'إجراءات',
+                stat_total: 'إجمالي المنتجات',
+                stat_value: 'قيمة المخزون',
+                stat_system: 'حالة النظام',
+                status_active: 'نشط',
+                chart_stock: 'مستويات المخزون',
+                chart_value: 'توزيع قيمة المخزون',
+                msg_add_success: 'تمت إضافة المنتج!',
+                msg_save_success: 'تم حفظ التغييرات',
+                msg_del_success: 'تم حذف العنصر',
+                msg_err_name: 'الرجاء إدخال اسم',
+                msg_loading: 'جاري التحميل...',
+                msg_save_changes: 'تغييرات غير محفوظة! انقر فوق الزر البرتقالي للحفظ.',
+                modal_title: 'حذف المنتج؟',
+                modal_msg: 'هل أنت متأكد من رغبتك في حذف هذا العنصر؟ لا يمكن التراجع عن هذا الإجراء.',
+                btn_cancel: 'إلغاء',
+                btn_confirm: 'حذف'
+            }
+        };
+
+        // --- CONFIGURATION ---
+        const SUPABASE_URL = 'https://rfdtybcdmaoygakakwcc.supabase.co';
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJmZHR5YmNkbWFveWdha2Frd2NjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjU2MDY2NDUsImV4cCI6MjA4MTE4MjY0NX0.PGMgGW86_vEfK0LNgI-mXQB26fFsVMWL89U0-tIRUEM';
+
+        const { createClient } = supabase;
+        const _supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        let products = [];
+        let stockChartInst = null;
+        let valueChartInst = null;
+        let currentLang = 'en';
+        let itemToDelete = null;
+
+        // --- PARTICLE BACKGROUND ---
+        const canvas = document.getElementById('bg-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+
+        // Mouse Tracker
+        let mouse = { x: null, y: null, radius: 120 };
+
+        window.addEventListener('mousemove', (event) => {
+            mouse.x = event.x;
+            mouse.y = event.y;
+        });
+
+        // Handle Resize
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            initParticles();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.vx = (Math.random() - 0.5) * 0.5; // Slow float
+                this.vy = (Math.random() - 0.5) * 0.5;
+                this.size = Math.random() * 2; // Small stars
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+
+                // Bounce
+                if (this.x < 0 || this.x > canvas.width) this.vx *= -1;
+                if (this.y < 0 || this.y > canvas.height) this.vy *= -1;
+            }
+
+            draw() {
+                const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+                // Subtle stars
+                ctx.fillStyle = isDark ? 'rgba(255, 255, 255, 0.5)' : 'rgba(37, 99, 235, 0.5)';
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function initParticles() {
+            particles = [];
+            // Reduced count for cleaner look with lines (9000 divisor)
+            const numberOfParticles = (canvas.width * canvas.height) / 9000;
+            for (let i = 0; i < numberOfParticles; i++) {
+                particles.push(new Particle());
+            }
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+            // Line color based on theme
+            const lineColor = isDark ? '255, 255, 255' : '37, 99, 235';
+
+            for (let i = 0; i < particles.length; i++) {
+                particles[i].update();
+                particles[i].draw();
+
+                // Draw Connecting Lines
+                for (let j = i; j < particles.length; j++) {
+                    const dx = particles[i].x - particles[j].x;
+                    const dy = particles[i].y - particles[j].y;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+
+                    if (distance < 100) {
+                        ctx.beginPath();
+                        ctx.strokeStyle = `rgba(${lineColor}, ${1 - distance / 100})`;
+                        ctx.lineWidth = 0.5;
+                        ctx.moveTo(particles[i].x, particles[i].y);
+                        ctx.lineTo(particles[j].x, particles[j].y);
+                        ctx.stroke();
+                        ctx.closePath();
+                    }
+                }
+
+                // Mouse Connection (The "Hub")
+                const dx = particles[i].x - mouse.x;
+                const dy = particles[i].y - mouse.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                if (distance < 150) {
+                    ctx.beginPath();
+                    ctx.strokeStyle = `rgba(${lineColor}, ${1 - distance / 150})`;
+                    ctx.lineWidth = 0.8;
+                    ctx.moveTo(particles[i].x, particles[i].y);
+                    ctx.lineTo(mouse.x, mouse.y);
+                    ctx.stroke();
+                    ctx.closePath();
+                }
+            }
+            requestAnimationFrame(animate);
+        }
+
+        // Start Particles
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        initParticles();
+        animate();
+
+
+        // --- THEME & LANG LOGIC ---
+        function initSettings() {
+            const savedTheme = localStorage.getItem('theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', savedTheme);
+            updateThemeIcon(savedTheme);
+
+            const savedLang = localStorage.getItem('lang') || 'en';
+            setLanguage(savedLang);
+        }
+
+        function toggleTheme() {
+            const current = document.documentElement.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-theme', next);
+            localStorage.setItem('theme', next);
+            updateThemeIcon(next);
+            updateCharts();
+        }
+
+        function updateThemeIcon(theme) {
+            const btn = document.getElementById('theme-icon');
+            btn.textContent = theme === 'dark' ? 'light_mode' : 'dark_mode';
+        }
+
+        function toggleLang() {
+            const next = currentLang === 'en' ? 'ar' : 'en';
+            setLanguage(next);
+        }
+
+        function setLanguage(lang) {
+            currentLang = lang;
+            localStorage.setItem('lang', lang);
+            document.documentElement.lang = lang;
+            document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+
+            document.getElementById('lang-text').textContent = lang === 'ar' ? 'EN' : 'AR';
+
+            const t = translations[lang];
+
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (t[key]) {
+                    if (key === 'app_title') el.innerHTML = t[key];
+                    else el.textContent = t[key];
+                }
+            });
+
+            document.querySelectorAll('[data-placeholder]').forEach(el => {
+                const key = el.getAttribute('data-placeholder');
+                if (t[key]) el.placeholder = t[key];
+            });
+
+            if (products.length > 0) renderTable(products);
+            updateCharts();
+        }
+
+        function t(key) {
+            return translations[currentLang][key] || key;
+        }
+
+        // --- TAB LOGIC ---
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+
+            document.getElementById(`tab-${tabName}`).classList.add('active');
+            const navBtn = document.getElementById(`tab-btn-${tabName}`);
+            if (navBtn) navBtn.classList.add('active');
+
+            if (tabName === 'dashboard') {
+                updateStats();
+                updateCharts();
+            }
+        }
+
+        function updateStats() {
+            document.getElementById('stat-count').textContent = products.length;
+            const totalVal = products.reduce((acc, p) => acc + (p.price * p.quantity), 0);
+            document.getElementById('stat-value').textContent = '£' + totalVal.toLocaleString();
+        }
+
+        // --- CHART LOGIC ---
+        function updateCharts() {
+            const ctxStock = document.getElementById('stockChart').getContext('2d');
+            const ctxValue = document.getElementById('valueChart').getContext('2d');
+
+            const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+            const textColor = isDark ? '#f8fafc' : '#0f172a';
+            const gridColor = isDark ? 'rgba(148, 163, 184, 0.1)' : '#e2e8f0';
+
+            const labels = products.map(p => p.name);
+            const stockData = products.map(p => p.quantity);
+            const valueData = products.map(p => p.price * p.quantity);
+
+            if (stockChartInst) stockChartInst.destroy();
+            if (valueChartInst) valueChartInst.destroy();
+
+            Chart.defaults.font.family = currentLang === 'ar' ? 'Tajawal' : 'Outfit';
+
+            stockChartInst = new Chart(ctxStock, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: currentLang === 'ar' ? 'الكمية' : 'Quantity',
+                        data: stockData,
+                        backgroundColor: '#3b82f6',
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    rtl: currentLang === 'ar',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { backgroundColor: '#1e293b' }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: gridColor },
+                            ticks: { color: textColor }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: textColor }
+                        }
+                    }
+                }
+            });
+
+            valueChartInst = new Chart(ctxValue, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: valueData,
+                        backgroundColor: [
+                            '#3b82f6', '#ea580c', '#10b981', '#6366f1', '#f59e0b', '#ec4899', '#14b8a6', '#8b5cf6', '#f43f5e', '#84cc16'
+                        ],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    rtl: currentLang === 'ar',
+                    plugins: {
+                        legend: {
+                            position: currentLang === 'ar' ? 'left' : 'right',
+                            labels: { color: textColor }
+                        }
+                    }
+                }
+            });
+        }
+
+        // --- CRUD LOGIC ---
+
+        async function fetchProducts() {
+            renderLoading();
+            const { data, error } = await _supabase.from('products').select('*').order('id', { ascending: true });
+
+            if (error) {
+                console.error("Supabase Error:", error);
+                showToast(error.message, true);
+                return;
+            }
+            products = data || [];
+            renderTable(products);
+            updateStats();
+            if (document.getElementById('tab-dashboard').classList.contains('active')) updateCharts();
+        }
+
+        function renderTable(list) {
+            const tbody = document.getElementById('product-list');
+            tbody.innerHTML = '';
+
+            if (list.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding: 2rem; color: var(--text-muted)">${t('msg_loading')}</td></tr>`;
+                return;
+            }
+
+            list.forEach(p => {
+                const tr = document.createElement('tr');
+                tr.setAttribute('data-id', p.id);
+                // Actions cell with class for hiding buttons
+                tr.innerHTML = `
+                    <td>
+                        <input type="text" class="table-input name-input" value="${escapeHtml(p.name)}" data-original="${escapeHtml(p.name)}">
+                    </td>
+                    <td>
+                        <input type="number" class="table-input qty-input" value="${p.quantity}" data-original="${p.quantity}" style="width: 80px;">
+                    </td>
+                    <td>
+                        <input type="number" step="0.01" class="table-input price-input" value="${p.price}" data-original="${p.price}" style="color: var(--primary); font-weight: bold;">
+                    </td>
+                    <td class="actions-cell">
+                        <button class="btn btn-icon-only btn-save" onclick="updateItem(${p.id})" title="Save">
+                            <span class="material-symbols-rounded">save</span>
+                        </button>
+                        <button class="btn btn-icon-only btn-del" onclick="askDelete(${p.id})" title="Delete">
+                            <span class="material-symbols-rounded">delete</span>
+                        </button>
+                    </td>
+                `;
+                // Add listeners for dirty state
+                const inputs = tr.querySelectorAll('input');
+                inputs.forEach(input => {
+                    input.addEventListener('input', () => markDirty(p.id));
+                });
+
+                tbody.appendChild(tr);
+            });
+        }
+
+        function markDirty(id) {
+            const row = document.querySelector(`tr[data-id="${id}"]`);
+            if (!row) return;
+
+            const inputs = row.querySelectorAll('input');
+            let isDirty = false;
+
+            inputs.forEach(input => {
+                if (input.value != input.dataset.original) {
+                    isDirty = true;
+                }
+            });
+
+            if (isDirty) {
+                if (!row.classList.contains('unsaved-row')) {
+                    row.classList.add('unsaved-row');
+                    showToast(t('msg_save_changes'), true); // Warning toast
+                }
+            } else {
+                row.classList.remove('unsaved-row'); // Auto-clear if back to original
+            }
+        }
+
+        async function addProduct() {
+            const name = document.getElementById('new-name').value.trim();
+            const qty = parseInt(document.getElementById('new-qty').value) || 0;
+            const price = parseFloat(document.getElementById('new-price').value) || 0;
+
+            if (!name) return showToast(t('msg_err_name'), true);
+
+            const btn = document.getElementById('add-btn');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<span class="material-symbols-rounded">hourglass_empty</span>';
+
+            const { error } = await _supabase.from('products').insert([{ name, quantity: qty, price, category: 'Electronics' }]);
+
+            btn.innerHTML = originalText;
+
+            if (error) {
+                console.error("Supabase Error:", error);
+                showToast(error.message || 'Error', true);
+            } else {
+                showToast(t('msg_add_success'));
+                document.getElementById('new-name').value = '';
+                document.getElementById('new-qty').value = '';
+                document.getElementById('new-price').value = '';
+                fetchProducts();
+            }
+        }
+
+        async function updateItem(id) {
+            const row = document.querySelector(`tr[data-id="${id}"]`);
+            const name = row.querySelector('.name-input').value;
+            const qty = row.querySelector('.qty-input').value;
+            const price = row.querySelector('.price-input').value;
+
+            const { error } = await _supabase.from('products').update({ name, quantity: qty, price }).eq('id', id);
+
+            if (error) showToast(error.message, true);
+            else {
+                showToast(t('msg_save_success'));
+                row.classList.remove('unsaved-row');
+                fetchProducts();
+            }
+        }
+
+        // --- NEW DELETE MODAL LOGIC ---
+        function askDelete(id) {
+            itemToDelete = id;
+            document.getElementById('delete-modal').classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('delete-modal').classList.remove('active');
+            itemToDelete = null;
+        }
+
+        async function confirmDelete() {
+            if (!itemToDelete) return;
+
+            const { error } = await _supabase.from('products').delete().eq('id', itemToDelete);
+
+            closeModal();
+
+            if (error) showToast(error.message, true);
+            else {
+                showToast(t('msg_del_success'));
+                fetchProducts();
+            }
+        }
+
+        // Close modal on Escape key
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeModal();
+        });
+
+
+        // --- UTILS ---
+        function handleSearch(e) {
+            const q = e.target.value.toLowerCase();
+            const filtered = products.filter(p => p.name.toLowerCase().includes(q));
+            renderTable(filtered);
+        }
+
+        function renderLoading() {
+            document.getElementById('product-list').innerHTML = `<tr><td colspan="4" style="text-align:center;">${t('msg_loading')}</td></tr>`;
+        }
+
+        function showToast(msg, isError = false) {
+            const t = document.getElementById('toast');
+            const msgSpan = document.getElementById('toast-msg');
+            const iconSpan = document.getElementById('toast-icon');
+
+            msgSpan.textContent = msg;
+            iconSpan.textContent = isError ? 'warning' : 'check_circle';
+
+            t.style.borderLeftColor = isError ? 'var(--danger)' : 'var(--primary)';
+            t.style.borderRightColor = (document.documentElement.lang === 'ar' && !isError) ? 'var(--primary)' : '';
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 3000);
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+
+        // --- INIT ---
+        initSettings(); // Sets the lang first
+        fetchProducts();
+
+        document.getElementById('add-btn').addEventListener('click', addProduct);
+        document.getElementById('search-input').addEventListener('input', handleSearch);
+
+    </script>
+</body>
+
+</html>
